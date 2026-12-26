@@ -4764,17 +4764,15 @@ function cmp(a, b) begin
 end;
 ```
 
-### Tidak ada `elif`
+###  `elif` elseif
 
-Gunakan sequential `if`:
-
-```pascal
-// ❌ elif bukan keyword
-if x = 1 then ... elif x = 2 then ...
-
-// ✅ Sequential if
-if x = 1 then begin ... end;
-if x = 2 then begin ... end;
+  if bb > 50 then 
+    println("besar") 
+  elif bb < 50 then 
+    println("kecil")
+  elseif bb == 50 then
+    println("imbang")
+  else println("ambigu");
 ```
 
 ### Tidak ada `var` inline di tengah blok

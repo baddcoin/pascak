@@ -72,7 +72,7 @@ type
 implementation
 
 uses
-  pascak_crypto;
+  pascak_obfuscation;
 
 const
   MANIFEST_FILE = 'pascak.json';

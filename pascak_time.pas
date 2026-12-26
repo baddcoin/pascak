@@ -1,9 +1,3 @@
-{ ====================================================================
-  pascak_time.pas — Time / Date utilities untuk VM Pascak
-  ====================================================================
-  Pure Pascal. Cross-platform. No external deps.
-  Fixed-offset timezone — DST not handled.
-  ==================================================================== }
 unit pascak_time;
 
 {$MODE OBJFPC}{$H+}
@@ -11,7 +5,12 @@ unit pascak_time;
 interface
 
 uses
-  SysUtils, DateUtils;
+  SysUtils, DateUtils,contnrs,
+  pascak_engine,
+  pascak_error_handler,
+  pascak_runtime_types,
+  pascak_sandbox,
+  pascak_vm_instruction_types;
 
 type
   ETimeError = class(Exception);
@@ -44,6 +43,8 @@ function TimeStartOfYear(Ts: Int64; OffsetSec: Integer = 0): Int64;
 
 // ─── Timezone offset lookup (fixed offset, no DST) ───
 function TimeZoneOffsetSeconds(const ZoneName: string): Integer;
+
+procedure InitTime2Natives(Env: TSymbolTable);
 
 implementation
 
@@ -356,7 +357,341 @@ begin
   Result := 0;
 end;
 
+function Native_DateTimeNow(Args: TObjectList; CallEnv: TSymbolTable): TValue;
+begin
+  // Mengembalikan Unix Timestamp akurat (Detik sejak 1970)
+  Result := TValue.CreateNum(DateTimeToUnix(Now)); 
+end;
+
+function Native_DateTimeFormat(Args: TObjectList; CallEnv: TSymbolTable): TValue;
+var
+  Ts: Int64;
+  Fmt: string;
+  OffsetSec: Integer;
+begin
+  if (Args.Count < 2) or (Args.Count > 3) or
+     (TValue(Args[0]).DataType <> dtNumeric) or
+     (TValue(Args[1]).DataType <> dtString) then
+  begin
+    errMSG.callerror(140, 'time.format(ts, fmt, [offsetSec])',
+                     errMSG.xrow, errMSG.xcol);
+    Exit(TValue.CreateStr(''));
+  end;
+
+  Ts := Trunc(TValue(Args[0]).NumVal);
+  Fmt := TValue(Args[1]).StrVal;
+  OffsetSec := 0;
+  if Args.Count = 3 then
+  begin
+    if TValue(Args[2]).DataType = dtNumeric then
+      OffsetSec := Trunc(TValue(Args[2]).NumVal);
+  end;
+
+  // ✅ Delegate ke TimeFormat (literal separator, tidak locale-aware).
+  // FPC FormatDateTime mengganti '/' dengan date separator locale → '-' di Termux.
+  Result := TValue.CreateStr(TimeFormat(Ts, Fmt, OffsetSec));
+end;
+
+function Native_DateTimeGetPart(Args: TObjectList; CallEnv: TSymbolTable; PartType: Integer): TValue;
+var
+  DT: TDateTime;
+  Y, M, D, H, Min, S, MS: Word;
+begin
+  if (Args.Count <> 1) or (TValue(Args[0]).DataType <> dtNumeric) then
+    raise EScriptRuntimeError.Create('Fungsi ekstraksi waktu membutuhkan 1 argumen timestamp numerik.');
+    
+  try
+    DT := UnixToDateTime(Trunc(TValue(Args[0]).NumVal));
+    DecodeDateTime(DT, Y, M, D, H, Min, S, MS);
+  except
+    on E: Exception do
+      raise EScriptRuntimeError.Create('Date/Time Error: Nilai timestamp tidak valid.');
+  end;
+  
+  case PartType of
+    1: Result := TValue.CreateNum(Y);
+    2: Result := TValue.CreateNum(M);
+    3: Result := TValue.CreateNum(D);
+    4: Result := TValue.CreateNum(H);
+    5: Result := TValue.CreateNum(Min);
+    6: Result := TValue.CreateNum(S);
+    else Result := TValue.CreateNum(0);
+  end;
+end;
+
+function Native_DTYear(Args: TObjectList; CallEnv: TSymbolTable): TValue; begin Result := Native_DateTimeGetPart(Args, CallEnv, 1); end;
+function Native_DTMonth(Args: TObjectList; CallEnv: TSymbolTable): TValue; begin Result := Native_DateTimeGetPart(Args, CallEnv, 2); end;
+function Native_DTDay(Args: TObjectList; CallEnv: TSymbolTable): TValue; begin Result := Native_DateTimeGetPart(Args, CallEnv, 3); end;
+function Native_DTHour(Args: TObjectList; CallEnv: TSymbolTable): TValue; begin Result := Native_DateTimeGetPart(Args, CallEnv, 4); end;
+function Native_DTMinute(Args: TObjectList; CallEnv: TSymbolTable): TValue; begin Result := Native_DateTimeGetPart(Args, CallEnv, 5); end;
+function Native_DTSecond(Args: TObjectList; CallEnv: TSymbolTable): TValue; begin Result := Native_DateTimeGetPart(Args, CallEnv, 6); end;
+
+// time.iso8601(ts, [offsetSec]) → string
+function Native_Time_ISO8601(Args: TObjectList; CallEnv: TSymbolTable): TValue;
+var
+  Ts: Int64;
+  OffsetSec: Integer;
+begin
+  if (Args.Count < 1) or (Args.Count > 2) or
+     (TValue(Args[0]).DataType <> dtNumeric) then
+  begin
+    errMSG.callerror(138, 'time.iso8601(ts, [offsetSec])', errMSG.xrow, errMSG.xcol);
+    Exit(TValue.CreateStr(''));
+  end;
+
+  Ts := Trunc(TValue(Args[0]).NumVal);
+  OffsetSec := 0;
+  if Args.Count = 2 then
+  begin
+    if TValue(Args[1]).DataType = dtNumeric then
+      OffsetSec := Trunc(TValue(Args[1]).NumVal);
+  end;
+
+  Result := TValue.CreateStr(TimeToISO8601(Ts, OffsetSec));
+end;
+
+// time.parseISO(s) → timestamp atau null
+function Native_Time_ParseISO(Args: TObjectList; CallEnv: TSymbolTable): TValue;
+var
+  Ts: Int64;
+begin
+  if (Args.Count <> 1) or (TValue(Args[0]).DataType <> dtString) then
+  begin
+    errMSG.callerror(139, 'time.parseISO(s)', errMSG.xrow, errMSG.xcol);
+    Exit(TValue.CreateNull);
+  end;
+
+  if TimeFromISO8601(TValue(Args[0]).StrVal, Ts) then
+    Result := TValue.CreateNum(Ts)
+  else
+    Result := TValue.CreateNull;
+end;
+
+// time.format(ts, fmt, [offsetSec]) → string
+function Native_Time_Format(Args: TObjectList; CallEnv: TSymbolTable): TValue;
+var
+  Ts: Int64;
+  Fmt: string;
+  OffsetSec: Integer;
+begin
+  if (Args.Count < 2) or (Args.Count > 3) or
+     (TValue(Args[0]).DataType <> dtNumeric) or
+     (TValue(Args[1]).DataType <> dtString) then
+  begin
+    errMSG.callerror(140, 'time.format(ts, fmt, [offsetSec])',
+                     errMSG.xrow, errMSG.xcol);
+    Exit(TValue.CreateStr(''));
+  end;
+
+  Ts := Trunc(TValue(Args[0]).NumVal);
+  Fmt := TValue(Args[1]).StrVal;
+  OffsetSec := 0;
+  if Args.Count = 3 then
+  begin
+    if TValue(Args[2]).DataType = dtNumeric then
+      OffsetSec := Trunc(TValue(Args[2]).NumVal);
+  end;
+
+  Result := TValue.CreateStr(TimeFormat(Ts, Fmt, OffsetSec));
+end;
+
+// time.diff(a, b) → dict {days, hours, minutes, seconds, total}
+function Native_Time_Diff(Args: TObjectList; CallEnv: TSymbolTable): TValue;
+var
+  Ts1, Ts2: Int64;
+  Days, Hours, Minutes, Seconds, Total: Int64;
+  D: TDictValue;
+begin
+  if (Args.Count <> 2) or
+     (TValue(Args[0]).DataType <> dtNumeric) or
+     (TValue(Args[1]).DataType <> dtNumeric) then
+  begin
+    errMSG.callerror(140, 'time.diff(a, b) butuh 2 argumen numerik',
+                     errMSG.xrow, errMSG.xcol);
+    Exit(TValue.CreateNull);
+  end;
+
+  Ts1 := Trunc(TValue(Args[0]).NumVal);
+  Ts2 := Trunc(TValue(Args[1]).NumVal);
+  TimeDiffParts(Ts1, Ts2, Days, Hours, Minutes, Seconds, Total);
+
+  D := TDictValue.Create;
+  try
+    D.SetValue('days', TValue.CreateNum(Days));
+    D.SetValue('hours', TValue.CreateNum(Hours));
+    D.SetValue('minutes', TValue.CreateNum(Minutes));
+    D.SetValue('seconds', TValue.CreateNum(Seconds));
+    D.SetValue('total', TValue.CreateNum(Total));
+    Result := TValue.CreateDict(D);
+  except
+    D.Free;
+    raise;
+  end;
+end;
+
+// time.add(ts, sec) → ts
+function Native_Time_Add(Args: TObjectList; CallEnv: TSymbolTable): TValue;
+var
+  Ts, Delta: Int64;
+begin
+  if (Args.Count <> 2) or
+     (TValue(Args[0]).DataType <> dtNumeric) or
+     (TValue(Args[1]).DataType <> dtNumeric) then
+  begin
+    errMSG.callerror(140, 'time.add(ts, sec)', errMSG.xrow, errMSG.xcol);
+    Exit(TValue.CreateNum(0));
+  end;
+  Ts := Trunc(TValue(Args[0]).NumVal);
+  Delta := Trunc(TValue(Args[1]).NumVal);
+  Result := TValue.CreateNum(TimeAdd(Ts, Delta));
+end;
+
+function Native_Time_AddDays(Args: TObjectList; CallEnv: TSymbolTable): TValue;
+var Ts, N: Int64;
+begin
+  if (Args.Count <> 2) then
+  begin
+    errMSG.callerror(140, 'time.addDays(ts, n)', errMSG.xrow, errMSG.xcol);
+    Exit(TValue.CreateNum(0));
+  end;
+  Ts := Trunc(TValue(Args[0]).NumVal);
+  N := Trunc(TValue(Args[1]).NumVal);
+  Result := TValue.CreateNum(TimeAddDays(Ts, N));
+end;
+
+function Native_Time_AddHours(Args: TObjectList; CallEnv: TSymbolTable): TValue;
+var Ts, N: Int64;
+begin
+  if (Args.Count <> 2) then
+  begin
+    errMSG.callerror(140, 'time.addHours(ts, n)', errMSG.xrow, errMSG.xcol);
+    Exit(TValue.CreateNum(0));
+  end;
+  Ts := Trunc(TValue(Args[0]).NumVal);
+  N := Trunc(TValue(Args[1]).NumVal);
+  Result := TValue.CreateNum(TimeAddHours(Ts, N));
+end;
+
+function Native_Time_AddMinutes(Args: TObjectList; CallEnv: TSymbolTable): TValue;
+var Ts, N: Int64;
+begin
+  if (Args.Count <> 2) then
+  begin
+    errMSG.callerror(140, 'time.addMinutes(ts, n)', errMSG.xrow, errMSG.xcol);
+    Exit(TValue.CreateNum(0));
+  end;
+  Ts := Trunc(TValue(Args[0]).NumVal);
+  N := Trunc(TValue(Args[1]).NumVal);
+  Result := TValue.CreateNum(TimeAddMinutes(Ts, N));
+end;
+
+// time.startOfDay(ts, [offsetSec]) → ts
+function Native_Time_StartOfDay(Args: TObjectList; CallEnv: TSymbolTable): TValue;
+var Ts: Int64; Off: Integer;
+begin
+  if (Args.Count < 1) or (Args.Count > 2) then
+  begin
+    errMSG.callerror(138, 'time.startOfDay(ts, [offsetSec])', errMSG.xrow, errMSG.xcol);
+    Exit(TValue.CreateNum(0));
+  end;
+  Ts := Trunc(TValue(Args[0]).NumVal);
+  Off := 0;
+  if Args.Count = 2 then Off := Trunc(TValue(Args[1]).NumVal);
+  Result := TValue.CreateNum(TimeStartOfDay(Ts, Off));
+end;
+
+function Native_Time_StartOfMonth(Args: TObjectList; CallEnv: TSymbolTable): TValue;
+var Ts: Int64; Off: Integer;
+begin
+  if (Args.Count < 1) or (Args.Count > 2) then
+  begin
+    errMSG.callerror(138, 'time.startOfMonth(ts, [offsetSec])', errMSG.xrow, errMSG.xcol);
+    Exit(TValue.CreateNum(0));
+  end;
+  Ts := Trunc(TValue(Args[0]).NumVal);
+  Off := 0;
+  if Args.Count = 2 then Off := Trunc(TValue(Args[1]).NumVal);
+  Result := TValue.CreateNum(TimeStartOfMonth(Ts, Off));
+end;
+
+function Native_Time_StartOfYear(Args: TObjectList; CallEnv: TSymbolTable): TValue;
+var Ts: Int64; Off: Integer;
+begin
+  if (Args.Count < 1) or (Args.Count > 2) then
+  begin
+    errMSG.callerror(138, 'time.startOfYear(ts, [offsetSec])', errMSG.xrow, errMSG.xcol);
+    Exit(TValue.CreateNum(0));
+  end;
+  Ts := Trunc(TValue(Args[0]).NumVal);
+  Off := 0;
+  if Args.Count = 2 then Off := Trunc(TValue(Args[1]).NumVal);
+  Result := TValue.CreateNum(TimeStartOfYear(Ts, Off));
+end;
+
+// time.zoneOffset(zone) → int (seconds)
+function Native_Time_ZoneOffset(Args: TObjectList; CallEnv: TSymbolTable): TValue;
+begin
+  if (Args.Count <> 1) or (TValue(Args[0]).DataType <> dtString) then
+  begin
+    errMSG.callerror(139, 'time.zoneOffset(zone) butuh 1 argumen string',
+                     errMSG.xrow, errMSG.xcol);
+    Exit(TValue.CreateNum(0));
+  end;
+  Result := TValue.CreateNum(TimeZoneOffsetSeconds(TValue(Args[0]).StrVal));
+end;
+
+procedure InitTime2Natives(Env: TSymbolTable);
+var TimeDef : TTypeDefinition;
+TimeInst : TInstanceValue;
+GEnvv: TSymbolTable;
+begin
+  GEnvv := Env;
+  TimeDef := TTypeDefinition.Create('DateTimeLib', tkClass);
+  TimeDef.Methods.Add('now', TVMFunction.Create);
+  TimeDef.Methods.Add('format', TVMFunction.Create);
+  TimeDef.Methods.Add('year', TVMFunction.Create);
+  TimeDef.Methods.Add('month', TVMFunction.Create);
+  TimeDef.Methods.Add('day', TVMFunction.Create);
+  TimeDef.Methods.Add('hour', TVMFunction.Create);
+  TimeDef.Methods.Add('minute', TVMFunction.Create);
+  TimeDef.Methods.Add('second', TVMFunction.Create); // : Method ini sebelumnya hilang!
+  TimeDef.Methods.Add('iso8601', TVMFunction.Create);
+  TimeDef.Methods.Add('parseISO', TVMFunction.Create);
+  TimeDef.Methods.Add('diff', TVMFunction.Create);
+  TimeDef.Methods.Add('add', TVMFunction.Create);
+  TimeDef.Methods.Add('addDays', TVMFunction.Create);
+  TimeDef.Methods.Add('addHours', TVMFunction.Create);
+  TimeDef.Methods.Add('addMinutes', TVMFunction.Create);
+  TimeDef.Methods.Add('startOfDay', TVMFunction.Create);
+  TimeDef.Methods.Add('startOfMonth', TVMFunction.Create);
+  TimeDef.Methods.Add('startOfYear', TVMFunction.Create);
+  TimeDef.Methods.Add('zoneOffset', TVMFunction.Create);
+  
+  TimeInst := TInstanceValue.Create(TimeDef);
+  TimeInst.Members.DefineVar('now', TValue.CreateNative(@Native_DateTimeNow));
+  TimeInst.Members.DefineVar('format', TValue.CreateNative(@Native_DateTimeFormat));
+  TimeInst.Members.DefineVar('year', TValue.CreateNative(@Native_DTYear));
+  TimeInst.Members.DefineVar('month', TValue.CreateNative(@Native_DTMonth));
+  TimeInst.Members.DefineVar('day', TValue.CreateNative(@Native_DTDay));
+  TimeInst.Members.DefineVar('hour', TValue.CreateNative(@Native_DTHour));
+  TimeInst.Members.DefineVar('minute', TValue.CreateNative(@Native_DTMinute));
+  TimeInst.Members.DefineVar('second', TValue.CreateNative(@Native_DTSecond));
+  TimeInst.Members.DefineVar('iso8601', TValue.CreateNative(@Native_Time_ISO8601));
+  TimeInst.Members.DefineVar('parseISO', TValue.CreateNative(@Native_Time_ParseISO));
+  TimeInst.Members.DefineVar('diff', TValue.CreateNative(@Native_Time_Diff));
+  TimeInst.Members.DefineVar('add', TValue.CreateNative(@Native_Time_Add));
+  TimeInst.Members.DefineVar('addDays', TValue.CreateNative(@Native_Time_AddDays));
+  TimeInst.Members.DefineVar('addHours', TValue.CreateNative(@Native_Time_AddHours));
+  TimeInst.Members.DefineVar('addMinutes', TValue.CreateNative(@Native_Time_AddMinutes));
+  TimeInst.Members.DefineVar('startOfDay', TValue.CreateNative(@Native_Time_StartOfDay));
+  TimeInst.Members.DefineVar('startOfMonth', TValue.CreateNative(@Native_Time_StartOfMonth));
+  TimeInst.Members.DefineVar('startOfYear', TValue.CreateNative(@Native_Time_StartOfYear));
+  TimeInst.Members.DefineVar('zoneOffset', TValue.CreateNative(@Native_Time_ZoneOffset));
+  GEnvv.DefineVar('time', TValue.CreateObj(TimeInst)); // 
+end;
+
 initialization
+  pascak_engine.RegisterTime2Natives := @InitTime2Natives;
 finalization
 
 end.

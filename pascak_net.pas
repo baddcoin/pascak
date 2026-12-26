@@ -165,7 +165,7 @@ var
   GSockLock: TCriticalSection;
   GLastError: string;
   GLastErrorLock: TCriticalSection;
-  E: PSockEntry;
+  //E: PSockEntry;
 
 procedure SetLastError(const Msg: string);
 begin
@@ -218,6 +218,8 @@ begin
 end;
 
 procedure NetShutdown;
+var
+  E: PSockEntry;
 begin
   if not Assigned(GInitLock) then Exit;
   
@@ -256,6 +258,8 @@ begin
 end;
 
 procedure RegisterSocket(Sock: Integer);
+var
+  E: PSockEntry;
 begin
   if not Assigned(GOpenSockets) then Exit;
   New(E);
@@ -267,7 +271,9 @@ begin
 end;
 
 procedure UnregisterSocket(Sock: Integer);
-var i: Integer; 
+var
+  i: Integer;
+  E: PSockEntry;
 begin
   if not Assigned(GOpenSockets) then Exit;
   GSockLock.Acquire;
@@ -1019,7 +1025,9 @@ begin
 end;
 
 function NetIsOpen(Sock: Integer): Boolean;
-var i: Integer; 
+var
+  i: Integer;
+  E: PSockEntry;
 begin
   Result := False;
   if Sock < 0 then Exit;
@@ -1169,6 +1177,25 @@ begin
   {$ENDIF}
 end;
 
+procedure CleanupAllSockets;
+var
+  E: PSockEntry;
+begin
+  if not Assigned(GOpenSockets) then Exit;
+  while GOpenSockets.Count > 0 do
+  begin
+    E := PSockEntry(GOpenSockets[GOpenSockets.Count - 1]);
+    GOpenSockets.Delete(GOpenSockets.Count - 1);
+    if Assigned(E) then
+    begin
+      try CloseSocket(E^.Handle); except end;
+      Dispose(E);
+    end;
+  end;
+  GOpenSockets.Free;
+  GOpenSockets := nil;
+end;
+
 initialization
   GInitCount := 0;
   GOpenSockets := nil;
@@ -1180,28 +1207,12 @@ initialization
   {$ENDIF}
 
 finalization
-  if Assigned(GOpenSockets) then
-  begin
-    while GOpenSockets.Count > 0 do
-    begin
-      E := PSockEntry(GOpenSockets[GOpenSockets.Count - 1]);
-      GOpenSockets.Delete(GOpenSockets.Count - 1);
-      if Assigned(E) then
-      begin
-        try CloseSocket(E^.Handle); except end;
-        Dispose(E);
-      end;
-    end;
-    GOpenSockets.Free;
-  end;
+  CleanupAllSockets;
   if Assigned(GInitLock) then GInitLock.Free;
   if Assigned(GSockLock) then GSockLock.Free;
   if Assigned(GLastErrorLock) then GLastErrorLock.Free;
   {$IFDEF UNIX}
   if Assigned(GResolveLock) then GResolveLock.Free;
-  // ⚠️ JANGAN UnloadLibrary(GLibC) — sama seperti libssl/libffi,
-  // biarkan OS reclaim saat exit untuk menghindari crash bila ada
-  // resolver call yang masih hidup.
   {$ENDIF}
 
 end.

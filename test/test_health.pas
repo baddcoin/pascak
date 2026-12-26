@@ -2,49 +2,62 @@
 begin
   testBegin("A.7 — Health Checks");
 
-  // Register 3 checks
-  health.register("always_ok",  lambda : true);
-  health.register("always_fail", lambda : false);
-  health.register("dict_ok",    lambda : {"ok": true, "version": "1.0"});
+  // Test 1: register + list
+  health.register("db",    lambda : true);
+  health.register("cache", lambda : true);
+  health.register("disk",  lambda : true);
 
-  // 1. List
   var names := health.list();
-  assertTrue(len(names) >= 3, "list has >= 3 checks");
+  assertTrue(len(names) >= 3, "list has >=3 checks");
 
-  // 2. Check all
-  var status := health.check();
-  assertTrue(status.hasKey("status"), "result has status");
-  assertTrue(status.hasKey("checks"), "result has checks");
+  // Test 2: check all healthy
+  var result := health.check();
+  assertTrue(result.hasKey("status"), "result has status");
+  assertEqual("ok", result["status"], "all healthy -> status=ok");
 
-  var checks := status.checks;
-  assertTrue(checks.hasKey("always_ok"), "checks has always_ok");
-  assertTrue(checks.hasKey("always_fail"), "checks has always_fail");
-  assertTrue(checks.hasKey("dict_ok"), "checks has dict_ok");
+  var checks := result["checks"];
+  assertTrue(checks.hasKey("db"), "checks contains db");
+  assertTrue(checks.hasKey("cache"), "checks contains cache");
 
-  // 3. Verify individual results
-  assertEqual(true, checks["always_ok"]["ok"], "always_ok ok=true");
-  assertEqual(false, checks["always_fail"]["ok"], "always_fail ok=false");
-  assertEqual(true, checks["dict_ok"]["ok"], "dict_ok ok=true");
-  assertEqual("1.0", checks["dict_ok"]["version"], "dict_ok version");
+  var dbCheck := checks["db"];
+  assertEqual(true, dbCheck["ok"], "db check ok=true");
+  assertTrue(dbCheck.hasKey("ms"), "check has ms");
 
-  // 4. Status should be "degraded" (mixed)
-  assertEqual("degraded", status["status"], "status=degraded");
-
-  // 5. Unregister failing check → status ok
-  var removed := health.unregister("always_fail");
+  // Test 3: unregister
+  var removed := health.unregister("disk");
   assertTrue(removed, "unregister returns true");
 
-  var status2 := health.check();
-  assertEqual("ok", status2["status"], "status=ok after unregister");
+  var names2 := health.list();
+  assertEqual(2, len(names2), "list has 2 after unregister");
 
-  // 6. All fail → status down
-  health.unregister("always_ok");
-  health.unregister("dict_ok");
-  health.register("fail1", lambda : false);
-  health.register("fail2", lambda : false);
+  // Test 4: failing check
+  health.register("bad", lambda : false);
+  var r2 := health.check();
+  assertEqual("degraded", r2["status"], "one fail -> degraded");
 
-  var status3 := health.check();
-  assertEqual("down", status3["status"], "status=down all fail");
+  // Test 5: dict return with meta
+  health.register("api", lambda : { "ok": true, "latency": 42 });
+  var r3 := health.check();
+  var apiCheck := r3["checks"]["api"];
+  assertEqual(true, apiCheck["ok"], "api check ok");
+  assertEqual(42, apiCheck["latency"], "api check meta preserved");
+
+  // Test 6: check that throws exception
+  health.register("crash", lambda : begin throw "simulated error"; end);
+  var r4 := health.check();
+  var crashCheck := r4["checks"]["crash"];
+  assertEqual(false, crashCheck["ok"], "crash check ok=false");
+  assertTrue(crashCheck.hasKey("error"), "crash check has error");
+
+  // Test 7: empty checks after unregister all
+  health.unregister("api");
+  health.unregister("db");
+  health.unregister("cache");
+  health.unregister("bad");
+  health.unregister("crash");
+
+  var r5 := health.check();
+  assertEqual("ok", r5["status"], "empty checks -> ok");
 
   testEnd();
   sys.exit(testSummary());

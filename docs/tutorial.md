@@ -133,9 +133,6 @@ end else begin
 end;
 ```
 
-**Catatan**: `elif` **bukan keyword**. Gunakan sequential `if` atau
-nested `if` di dalam `else`.
-
 ### While
 
 ```pascal
@@ -2349,40 +2346,17 @@ var f := lambda a, b : begin
 end;
 ```
 
-### 24.6 — Tidak Ada `elif`
+### 24.6 — `elif / elseif`
 
-Tidak ada keyword `elif` atau `else if` di Pascal. Pakai nested `else`
-dengan `if`, atau sequential `if`.
-
-```pascal
-// ❌ Tidak valid
-if x == 1 then println("satu")
-elif x == 2 then println("dua")
-elif x == 3 then println("tiga");
-
-// ✅ Sequential if (paling ringkas)
-if x == 1 then println("satu");
-if x == 2 then println("dua");
-if x == 3 then println("tiga");
-
-// ✅ Nested else if (untuk grouping logis)
-if x == 1 then
-  println("satu")
-else if x == 2 then
-  println("dua")
-else if x == 3 then
-  println("tiga")
-else
-  println("lainnya");
-
-// ✅ Case for numeric dispatch
-case x of
-  1: println("satu");
-  2: println("dua");
-  3: println("tiga");
-else
-  println("lainnya");
-end;
+  var bb = 50;
+  
+  if bb > 50 then 
+    println("besar") 
+  elif bb < 50 then 
+    println("kecil")
+  elseif bb == 50 then
+    println("imbang")
+  else println("ambigu");
 ```
 
 ### 24.7 — `var` Inline vs For-Loop Iterator
@@ -2499,7 +2473,6 @@ pakai indexing `["key"]` — aman untuk semua key name.
 | `eval()` persist | Pakai unique name di loop |
 | Literal newline | Pakai `\n` atau `chr(10)` |
 | `if` bukan expression | Pakai ternary `?:` atau block lambda |
-| Tidak ada `elif` | Sequential `if` atau nested else-if |
 | Tidak ada inline var | Deklarasi di awal blok (kecuali for-loop iterator — auto-scoped sejak v0.8.1) |
 | Dot + keyword | Indexing `d["method"]` |
 | FFI callback | Named function atau lambda |

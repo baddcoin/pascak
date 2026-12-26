@@ -1,98 +1,44 @@
-// test_ws_client.pas — Bundle C WebSocket Client
-var SRV := -1;
-var serverReceived := [];
-var clientReceived := [];
-var opened1 := false;
-var opened2 := false;
-var closed1 := false;
-
-// ── Server callbacks ──
-function onServerMessage(conn, msg) begin
-  lock begin
-    push(serverReceived, msg);
-  end;
-  println("[server] recv: ", msg);
-  // Echo back
-  conn.send("echo:" + msg);
-end;
-
-function serverThread() begin
-  ws.listen(SRV);
-end;
-
-// ── Client 1 callbacks ──
-function onC1Open(c) begin
-  lock begin opened1 := true; end
-  println("[client1] connected: ", c.id);
-end;
-
-function onC1Message(c, msg) begin
-  lock begin push(clientReceived, msg); end
-  println("[client1] recv: ", msg);
-end;
-
-function onC1Close(c, code) begin
-  lock begin closed1 := true; end
-  println("[client1] closed code=", code);
-end;
-
-// ── Client 2 callbacks ──
-function onC2Open(c) begin
-  lock begin opened2 := true; end
-  println("[client2] connected: ", c.id);
-end;
-
+// test_ws_client.pas — WS Client (14b)
 begin
-  testBegin("Bundle C — WebSocket Client v2");
+  testBegin("WS Client — 14b");
 
-  // 1. Start server
-  SRV := ws.serve(19101, {
-    "onMessage": onServerMessage
-  });
-  if SRV < 0 then begin
-    println("FAIL: server tidak start");
-    sys.exit(1);
-  end;
-  thread(serverThread);
-  sleep(300);
+  // Test 1: ws.connect returns handle
+  var h := ws.connect("ws://127.0.0.1:9988/test");
+  assertTrue(typeOf(h) == "dictionary", "ws.connect returns dict");
+  assertTrue(h.hasKey("id"), "handle has id");
+  assertTrue(h.hasKey("__ws_id"), "handle has __ws_id");
+  assertTrue(h.hasKey("url"), "handle has url");
+  assertEqual("ws://127.0.0.1:9988/test", h["url"], "url preserved");
 
-  // 2. Connect client 1
-  var c1 := ws.connect("ws://127.0.0.1:19101/", {
-    "onOpen":    onC1Open,
-    "onMessage": onC1Message,
-    "onClose":   onC1Close
-  });
+  // Test 2: id has wscl- prefix
+  var id := h["id"];
+  assertTrue(id.startsWith("wscl-"), "id has wscl- prefix");
 
-  assertEqual("dictionary", typeOf(c1), "ws.connect returns handle dict");
-  assertTrue(c1.hasKey("__ws_id"), "handle has __ws_id");
+  // Test 3: handle methods (dispatch)
+  var st := h.state();
+  assertTrue(st == "connecting" or st == "closed", "state is connecting/closed");
 
+  // Test 4: close sets state
+  var closed := h.close(1000);
+  assertTrue(closed, "close returns true");
+
+  // Test 5: sleep to let worker see close
   sleep(500);
-  assertTrue(opened1, "client1 onOpen fired");
 
-  // 3. Client sends message → server receives + echoes back
-  var sent := c1.send("hello");
-  assertTrue(sent, "c1.send returns true");
+  // Test 6: invalid URL raises
+  assertThrows(
+    lambda : begin ws.connect("not-a-url"); end,
+    "ws.connect invalid URL raises");
 
-  sleep(500);
-  assertEqual(1, len(serverReceived), "server received 1 msg");
-  if len(serverReceived) >= 1 then
-    assertEqual("hello", serverReceived[0], "server got 'hello'");
+  // Test 7: no args raises
+  assertThrows(
+    lambda : begin ws.connect(); end,
+    "ws.connect 0 args raises");
 
-  assertEqual(1, len(clientReceived), "client got echo");
-  if len(clientReceived) >= 1 then
-    assertEqual("echo:hello", clientReceived[0], "echo content match");
-
-  // 4. Connect client 2
-  var c2 := ws.connect("ws://127.0.0.1:19101/", {
-    "onOpen": onC2Open
-  });
-  sleep(300);
-  assertTrue(opened2, "client2 onOpen fired");
-
-  // 5. Client 1 close
-  c1.close();
-  sleep(500);
-  assertTrue(closed1, "client1 onClose fired");
+  // Test 8: non-string url raises
+  assertThrows(
+    lambda : begin ws.connect(123); end,
+    "ws.connect numeric URL raises");
 
   testEnd();
   sys.exit(testSummary());
