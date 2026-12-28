@@ -21250,7 +21250,7 @@ begin
   
 end;
 
-procedure runScript(scr: string; DebugMode: Boolean = False);
+procedure runScript(scr: string; DebugMode: Boolean = False; const SourceName: string = 'test.pas');
 var
   Engine: TPascakEngine;
   Res: TValue;
@@ -21356,7 +21356,7 @@ begin
       if DebugMode then
         Engine.SetDebugEnabled(True);
       
-      Res := Engine.ExecuteString(scr, 'test.pas');      
+      Res := Engine.ExecuteString(scr, SourceName);      
   TimingMark('exec');
       if Assigned(Res) then Res.Free;
 
@@ -22254,7 +22254,7 @@ begin
     Writeln('Example: pascak hello.pas');
   end
   else
-    runScript(Script, DebugMode);
+    runScript(Script, DebugMode, FileName);
 end;
 
 
