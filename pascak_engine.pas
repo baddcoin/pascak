@@ -22140,6 +22140,7 @@ begin
     if ScriptArg = '' then
     begin
       Writeln('Usage: pascak --lint <file|dir> [--strict]');
+      Flush(Output); Flush(ErrOutput);
       {$IFDEF UNIX} libc__exit(2); {$ELSE} Halt(2); {$ENDIF}
     end;
     if Assigned(RunLintHook) then
@@ -22147,8 +22148,10 @@ begin
     else
     begin
       Writeln('ERROR: dev tools not linked (pascak_dev_tools missing)');
+      Flush(Output); Flush(ErrOutput);
       {$IFDEF UNIX} libc__exit(2); {$ELSE} Halt(2); {$ENDIF}
     end;
+    Flush(Output); Flush(ErrOutput);
     {$IFDEF UNIX} libc__exit(0); {$ELSE} Halt(0); {$ENDIF}
   end;
 
@@ -22158,6 +22161,7 @@ begin
     if ScriptArg = '' then
     begin
       Writeln('Usage: pascak --fmt <file|dir> [--check]');
+      Flush(Output); Flush(ErrOutput);
       {$IFDEF UNIX} libc__exit(2); {$ELSE} Halt(2); {$ENDIF}
     end;
     if Assigned(RunFormatHook) then
@@ -22167,6 +22171,7 @@ begin
       Writeln('ERROR: Formatter not available (pascak_dev_tools missing)');
       Flush(Output);
     end;
+    Flush(Output); Flush(ErrOutput);
     {$IFDEF UNIX} libc__exit(0); {$ELSE} Halt(0); {$ENDIF}
   end;
   
@@ -22187,6 +22192,7 @@ begin
       ProcShutdown;
       NetShutdown;
     end;
+    Flush(Output); Flush(ErrOutput);
     {$IFDEF UNIX}
     libc__exit(0);
     {$ELSE}
@@ -22231,6 +22237,7 @@ begin
       ProcShutdown;
       NetShutdown;
     end;
+    Flush(Output); Flush(ErrOutput);
     {$IFDEF UNIX}
     libc__exit(0);
     {$ELSE}
