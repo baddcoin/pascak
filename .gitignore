@@ -209,3 +209,6 @@ test/*.wav
 # Test fixture binaries (.so) - built by test/build_fixtures.sh
 *.so
 libpascak_*.so
+
+# Main app binary (build output, not tracked)
+pascak_mainAPP
