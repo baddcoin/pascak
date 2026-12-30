@@ -33,7 +33,7 @@ begin
   end;
   while t > 400 and N > 10000 do
   begin
-    N := math.div(N,2);
+    N := N / 2;
     t := timeTrial(N);
   end;
 
@@ -47,13 +47,10 @@ begin
     if t < best then best := t;
     if t > worst then worst := t;
     total := total + t;
-    println(trial,".__",total);
   end;
   
-  println("total.__",total);
-  var avg = math.div(total,5);
-
-  var ns_per_iter = math.div((best * 1000000),N);
+  var avg = total / 5;
+  var ns_per_iter = (best * 1000000) / N;
 
   println("BENCH|name=numeric.sum_loop|N=", N, "|best_ms=", best,
           "|avg_ms=", avg, "|worst_ms=", worst, "|ns_per_iter=", ns_per_iter);
@@ -74,7 +71,7 @@ begin
 
   var N2 = 2000;
   var t2 = nestedTrial(N2);
-  if t2 > 500 then N2 := math.div(N2, 2);
+  if t2 > 500 then N2 := N2 / 2;
   var best2 = 999999999;
   for trial := 0 to 2 do
   begin

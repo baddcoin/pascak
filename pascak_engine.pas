@@ -35,7 +35,7 @@ uses
   pascak_allocation_types,
   pascak_ast_base,
   pascak_ast_function,
-  pascak_ast_function_types,
+  //pascak_ast_function_types,
   pascak_ast_nodes,
   pascak_constset,
   pascak_crypto_types,
@@ -1220,18 +1220,6 @@ threadvar
   ActiveCompiler: TCompiler;
   GTestContext: TTestContext;
   
-
-function scriptTest:string;
-const
-  testscript =
-      'begin'+#10+
-        'println("=== Tahap C-4 Regression Test ===");'+#10+
-        
-        'println("Summary: failed = ", testSummary());'+#10+
-      'end.';
-begin
-  result := testscript;
-end;
 
 { v1.9.1: lazy-create worker pool for context }
 function EnsureWorkerPoolForCtx(Ctx: TEngineContext): TWorkerPool;
@@ -20368,7 +20356,7 @@ begin
     RegisterHttpClientNatives(HTTPInst);   // ← pass HTTPInst
   if Assigned(RegisterHttpServerNatives) then
     RegisterHttpServerNatives(HTTPInst);    
-  if Assigned(RegisterHttpH2Natives) then       // ← NEW
+  if Assigned(RegisterHttpH2Natives) then       
     RegisterHttpH2Natives(HTTPInst);
     
   WSDef := TTypeDefinition.Create('WSLib', tkClass);
@@ -22038,8 +22026,6 @@ begin
   fpSignal(SIGPIPE, @HandleSigPipeIgnoreCdecl);
   {$ENDIF}
 
-  // v1.9.0: removed cscript := scriptTest
-  
   SetExceptionMask([exInvalidOp, exDenormalized, exZeroDivide, exOverflow, exUnderflow, exPrecision]);
   Randomize;
   
