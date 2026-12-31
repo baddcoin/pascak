@@ -2476,7 +2476,8 @@ var
   PW1, PW2: Int32;
   PH1, PH2: Int32;
   ThumbH, ThumbY: Integer;
-  TextX, LogIdx, PrevLogIdx: Integer;
+  TextX: Integer;
+  LogIdx, PrevLogIdx: PtrInt;
   NumStr: string;
 begin
   if not Visible then Exit;
@@ -2584,7 +2585,7 @@ begin
     if LineNumbersEnabled and Assigned(St.pTTF_SizeText)
        and Assigned(St.Font) then
     begin
-      LogIdx := Integer(PtrInt(VisualToLogical[LineIdx]));
+      LogIdx := PtrInt(VisualToLogical[LineIdx]);
       if LogIdx <> PrevLogIdx then
       begin
         NumStr := IntToStr(LogIdx + 1);
