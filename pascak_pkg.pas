@@ -193,10 +193,10 @@ type
 
   // Parse JSON manifest. Return False kalau JSON invalid atau required
   // fields missing. M dikosongkan dulu sebelum parse.
-  function PSManifestParse(const Json: string; out M: TPSManifest): Boolean;
+  function PSManifestParse(const Json: string; var M: TPSManifest): Boolean;
   
   // Load dari file. Return False kalau file tidak ada / tidak bisa dibaca.
-  function PSManifestLoad(const Path: string; out M: TPSManifest): Boolean;
+  function PSManifestLoad(const Path: string; var M: TPSManifest): Boolean;
   
   // Serialize ke JSON string (pretty, 2-space indent)
   function PSManifestToString(const M: TPSManifest): string;
@@ -720,7 +720,7 @@ begin
     Result := V.AsString;
 end;
 
-function PSManifestParse(const Json: string; out M: TPSManifest): Boolean;
+function PSManifestParse(const Json: string; var M: TPSManifest): Boolean;
 var
   Data: TJSONData;
   Root, DepsObj, ScriptsObj: TJSONObject;
@@ -779,7 +779,7 @@ begin
   end;
 end;
 
-function PSManifestLoad(const Path: string; out M: TPSManifest): Boolean;
+function PSManifestLoad(const Path: string; var M: TPSManifest): Boolean;
 var
   F: TFileStream;
   S: string;

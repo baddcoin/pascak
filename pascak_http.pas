@@ -55,7 +55,7 @@ type
 // Parse raw HTTP request bytes. Return True jika berhasil.
 // Consumed = jumlah byte yang dipakai (headers + body).
 function ParseHTTPRequest(const Raw: RawByteString; 
-          out Req: THTTPRequest;
+          var Req: THTTPRequest;
           out Consumed: Integer;
           out ErrMsg: string): Boolean;
 
@@ -360,7 +360,7 @@ end;
 // ════════════════════════════════════════════════════════════════
 
 function ParseHTTPRequest(const Raw: RawByteString; 
-                          out Req: THTTPRequest;
+                          var Req: THTTPRequest;
                           out Consumed: Integer;
                           out ErrMsg: string): Boolean;
 var
