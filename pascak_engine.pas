@@ -15267,9 +15267,6 @@ begin
                     if b.DataType <> dtString then 
                       errMSG.callerror(50, 'TVM.Run', CurrentLine, CurrentCol); 
                       
-                    Push(a.DictVal.GetValueClone(b.StrVal));
-
-                    {
                     if (StrKey <> '') and (StrKey <> '=') then
                     begin
                       TargetObj := nil;
@@ -15289,7 +15286,7 @@ begin
                     end else
                     begin
                       a.DictVal.SetValue(b.StrVal, c.Clone);
-                    end;}
+                    end;
                   end
                   
                   else errMSG.callerror(123, 'TVM.Run', CurrentLine, CurrentCol); 
