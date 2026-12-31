@@ -59,3 +59,24 @@ Benchmark run untuk era post-replacement.
 - Rebuild: fpc -B pascak_mainAPP.pas (~24s)
 - .so fixtures: bash test/build_fixtures.sh
 - Test suite: PASCAK_EXEC_POLICY=allow-all plus --dev
+
+---
+
+## Correction (2027-01-01): C36 was FALSE ALARM
+
+- Original: "push() over arrMax=10000 -> AV"
+- Reality: CLEAN FATAL ERROR (exit 1) with banner, source location, caret
+- Cause of misdiagnosis: tail -5 truncated full error banner in Step 17
+- Evidence: both a.push(i) method form and push(a,i) function form
+  gave "=== PASCAL SCRIPT FATAL ERROR ===" + "Error: Index array out
+  of bounds" + exit 1
+- Both BuiltIn_Array_Push and Native_Push already have arrMax check
+  (line 7337, error code 7)
+- C36 CLOSED. No fix needed.
+
+### C37 (new, LOW priority, cosmetic)
+
+- Error message "Index array out of bounds" is misleading when
+  triggered by push over arrMax (error code 7 shared with opcSetIndex)
+- Fix would require new error code (e.g. 132) + message table entry
+- Cosmetic only. Documented for future session if desired.
