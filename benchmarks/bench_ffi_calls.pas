@@ -2,7 +2,7 @@
 // bench_ffi_calls.pas
 
 begin
-  var lib = dll.load("libm.so.6");
+  var lib = dll.load("/system/lib64/libm.so");
   var sqrtFn = lib.func("sqrt", "f->f");
 
   for i := 0 to 999 do   // warmup

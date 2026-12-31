@@ -77,7 +77,7 @@ begin
 end;
 
 begin
-  var N = 20000;
+  var N = 5000;
   var NDel = 5000;
   var tInline = 0;
   var tPre = 0;

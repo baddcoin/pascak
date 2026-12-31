@@ -17,7 +17,7 @@ begin
 end;
 
 begin
-  var n = 2000;
+  var n = 1000;
   var reps = 100;
 
   recSum(100);   // warmup
