@@ -794,6 +794,7 @@ type
     procedure AcquireUse;
     procedure ReleaseUse;
     function IsInUse: Boolean;    
+    procedure MarkConstants;
   end;
 
   TCompiler = class
@@ -10805,6 +10806,16 @@ begin
     Result := VarNames.Add(Name);
 end;
 
+procedure TChunk.MarkConstants;
+var
+  i: Integer;
+begin
+  if Assigned(Constants) then
+    for i := 0 to Constants.Count - 1 do
+      if Assigned(Constants[i]) then
+        Constants[i].Mark;
+end;
+
 procedure TChunk.SaveToStream(S: TStream; Obfuscate: Boolean = False);
 var 
   i, j, m: Integer; 
@@ -13796,6 +13807,11 @@ begin
   finally
     FStackLock.Release; 
   end;
+  // C23: mark chunk constants - prevents GC from sweeping constant children
+  if Assigned(FActiveChunks) then
+    for i := 0 to FActiveChunks.Count - 1 do
+      if Assigned(FActiveChunks[i]) then
+        TChunk(FActiveChunks[i]).MarkConstants;
 end;
 
 procedure TVM.EnsureInlineCache(MinSize: Integer);
