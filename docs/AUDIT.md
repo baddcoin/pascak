@@ -149,3 +149,78 @@ Tidak disarankan diubah:
 ---
 
 Selesai. Audit sesi #1 berakhir di sini.
+
+---
+
+## Session #2 Addendum (2026-12-31 to 2027-01-02)
+
+Two follow-up sessions after initial audit:
+
+### Session #2a — Benchmark Run (2026-12-31)
+Ran 7 old + 6 new benchmarks. Found C33 dict string-key regression
+(silent no-op on set) and 3 benchmark param issues (fixed).
+Details: docs/SESSION_HANDOVER_2026-12-31.md
+
+### Session #2b — Performance & Remaining Fixes (2027-01-01 to 02)
+Fixed C33, C26, C27, C23. Investigated C38 (Phase 5a loss) -> false
+alarm. Adopted FPC -O2 via build.sh. Added pure-local 1M benchmark.
+
+### Concerns Log Update
+
+New concerns added during Session #2:
+
+| ID | Sev | Status | Description |
+|---|---|---|---|
+| C30 | LOW | Fixed | gitignore pascak_mainAPP |
+| C33 | HIGH | Fixed | dict string-key regression |
+| C34 | LOW | Closed | recursion benchmark n=2000>1500 |
+| C35 | LOW | Closed | ffi libm.so.6 not on Android |
+| C36 | LOW | Closed | push arrMax false alarm |
+| C37 | LOW | Open | cosmetic push error message |
+| C38 | - | Closed | false alarm (Phase 5a) |
+
+Counts: 10 fixed (was 4), 4 closed, 1 open (C37).
+
+### Fixes Applied in Session #2
+
+| Commit | Cnc | Description |
+|---|---|---|
+| 810a759 | C33 | restore dict string-key set/get |
+| 5ef4141 | - | 3 benchmark params fixed |
+| 73f7ec8 | C26 | out->var class-typed pre-created |
+| 2bdc14a | C27 | PtrInt for LogIdx/PrevLogIdx |
+| ba237aa | C23 | mark active chunk constants in GC |
+| 5248d0a | C38 | adopt -O2 via build.sh |
+| 9a56403 | C38 | add pure-local 1M benchmark |
+
+### Performance Results (with -O2)
+
+Pure-local 1M loop (idiomatic, function scope):
+- v1.11.45 baseline: 3568 ms
+- v1.11.47 Phase 5a: 685 ms (5.2x win)
+- Current + -O2:     355 ms (2.04x faster than Node 723ms)
+
+-O2 impact across benchmarks (before -> after):
+- 1M loop hybrid: 3156 -> 2768 ms (-12.3%)
+- VM arith 100K:  1391 -> 1312 ms (-5.7%)
+- Function calls: 1747 -> 1630 ms (-6.7%)
+- Dict 200K:      3973 -> 3818 ms (-3.9%)
+- JSON 1K:        199  -> 191  ms (-4.0%)
+- Parser 22K:     114  -> 112  ms (-1.8%)
+
+Full suite: 30/0/1 PASS. Warnings: 20 (unchanged).
+
+### Roadmap Update
+
+Open concerns: only C37 (cosmetic).
+
+Performance roadmap status:
+- Phase 5a (local for-loop): preserved, guarded by bench_for_local_1m
+- Phase 5b (global for-loop): documented limitation
+- Phase 1 (Register VM): next major effort (2-4x, multi-session)
+- Phase 2 (Type specialization): medium (1.5-2x)
+- Phase 3 (Inline caching): low-medium (1.3-1.5x)
+
+C38 false alarm: initial hybrid benchmark (local counter + global sum)
+at 2770 ms misread as regression. Pure-local is 355 ms. Guarded by
+benchmarks/bench_for_local_1m.pas for future regression.
