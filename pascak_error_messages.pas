@@ -12,7 +12,7 @@ uses
   SysUtils;
 
 function PascakErrorMessage(ndxErr: Integer): string;
-const ErrorMsgs: array[1..160] of string = (
+const ErrorMsgs: array[1..161] of string = (
     {001}'Ekspresi setelah operator unary kosong', 
     {002}'operator unary hanya bisa digunakan untuk angka',
     {003}'Operator unary tidak dikenal', 
@@ -172,7 +172,8 @@ const ErrorMsgs: array[1..160] of string = (
     {157}'DLL: sandbox menolak akses jalur library',
     {158}'DLL: jalur library di luar direktori sistem yang diizinkan',
     {159}'FFI: error saat memanggil native function',
-    {160}'FFI: gagal mengonversi return value ke tipe VM'  
+    {160}'FFI: gagal mengonversi return value ke tipe VM',
+    {161}'Array melebihi kapasitas maksimal (arrMax)'  
   
   );
 begin

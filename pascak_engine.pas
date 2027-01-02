@@ -7339,7 +7339,7 @@ begin
   TargetObj.ArrayVal.FLock.Acquire;
   try
     if TargetObj.ArrayVal.Count + Length(Args) > arrMax then 
-      errMSG.callerror(7, 'Array.push', errMSG.xrow, errMSG.xcol);
+      errMSG.callerror(161, 'Array.push', errMSG.xrow, errMSG.xcol);
       
     for i := 0 to High(Args) do
     begin

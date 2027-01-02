@@ -113,7 +113,7 @@ begin
   if ALine > 0 then PrintLine := ALine else PrintLine := Self.xrow;
   if ACol  > 0 then PrintCol  := ACol  else PrintCol  := Self.xcol;
 
-  if (idMSG >= 1) and (idMSG <= 160) then
+  if (idMSG >= 1) and (idMSG <= 161) then
     msgERR := SysErrorMsgs(idMSG)
   else
     msgERR := 'tidak dikenal';
